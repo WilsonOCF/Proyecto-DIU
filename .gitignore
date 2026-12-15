@@ -1,0 +1,57 @@
+# Heavy / local tooling — never push
+android-studio-download/
+AndroidStudio/
+*.apk
+*.apks
+*.aab
+*.jks
+*.keystore
+
+# Flutter / Android build junk
+**/build/
+**/.dart_tool/
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+**/.packages
+**/.pub-cache/
+**/.pub/
+**/ephemeral/
+**/.gradle/
+**/local.properties
+**/.cxx/
+**/captures/
+**/Pods/
+**/.symlinks/
+
+# IDE
+.idea/
+.vscode/
+*.iml
+*.swp
+.DS_Store
+Thumbs.db
+
+# Secrets / env
+.env
+.env.*
+!.env.example
+**/google-services.json
+**/GoogleService-Info.plist
+**/firebase_options.dart
+**/key.properties
+**/sentry.properties
+**/*serviceAccount*.json
+**/firebase-adminsdk*.json
+
+# Python
+**/__pycache__/
+**/.venv/
+**/venv/
+**/*.pyc
+
+# Nested git metadata (tracked as normal folders in this monorepo)
+**/.git.bak/
+
+# Local Flutter working copy (nested .git / Cursor lock); published tree is lueur-app/
+/lueur/
+/lueur-export/

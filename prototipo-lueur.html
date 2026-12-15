@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Lueur — prototipo de baja fidelidad</title>
+<style>
+  :root {
+    --ink: #1c1915;
+    --muted: #6d645b;
+    --line: #2a2622;
+    --paper: #f3eee6;
+    --card: #fffdf8;
+    --hot: #c4512c;
+    --hot-bg: #fff1ea;
+    --nav: #efe8dc;
+    --ok: #2f6f4e;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: "Segoe UI", system-ui, sans-serif;
+    color: var(--ink);
+    background: #e7e1d6;
+  }
+  button, a { font: inherit; }
+  .app {
+    display: grid;
+    grid-template-columns: 280px minmax(340px, 1fr) 380px;
+    height: 100vh;
+    min-height: 640px;
+  }
+  aside, .ref {
+    overflow: auto;
+    background: var(--card);
+    padding: 18px 16px 32px;
+  }
+  aside { border-right: 1px solid #ddd4c6; }
+  .ref { border-left: 1px solid #ddd4c6; }
+  h1 { font-size: 18px; margin: 0 0 4px; letter-spacing: -0.02em; }
+  .lede { color: var(--muted); font-size: 13px; line-height: 1.45; margin: 0 0 14px; }
+  .group { margin: 16px 0 6px; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+  .navbtn {
+    display: block; width: 100%; text-align: left;
+    border: 0; background: transparent; color: var(--ink);
+    padding: 7px 8px; border-radius: 8px; cursor: pointer;
+  }
+  .navbtn small { display: block; color: var(--muted); font-size: 11px; }
+  .navbtn.active { background: #f3e4da; }
+  .stage {
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 12px; padding: 16px;
+  }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .toolbar button, .chip {
+    border: 1px solid var(--line); background: var(--card); color: var(--ink);
+    border-radius: 999px; padding: 6px 12px; cursor: pointer;
+  }
+  .toolbar button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+  .phone {
+    width: 340px; height: 700px; max-height: calc(100vh - 92px);
+    background: #1a1816; border-radius: 36px; padding: 10px;
+    box-shadow: 0 18px 40px rgba(40, 30, 20, 0.18);
+  }
+  .screen {
+    position: relative; height: 100%; overflow: auto;
+    background: var(--paper); border-radius: 28px; color: var(--ink);
+    padding: 18px 14px 86px;
+  }
+  .screen.shotmode { padding: 0; background: #111; overflow: hidden; }
+  .screen.shotmode img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+  .status { font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; margin-bottom: 10px; }
+  .center { text-align: center; }
+  .mark {
+    width: 72px; height: 72px; margin: 28px auto 10px; border-radius: 50%;
+    border: 1.5px solid var(--line); display: grid; place-items: center; font-size: 12px;
+  }
+  h2 { font-size: 22px; line-height: 1.15; margin: 8px 0; font-weight: 650; }
+  p { margin: 6px 0; font-size: 13px; line-height: 1.4; }
+  .muted { color: var(--muted); }
+  .field, .box, .bubble, .card {
+    border: 1.5px solid var(--line); background: var(--card);
+    border-radius: 12px; padding: 10px 12px; margin: 8px 0; font-size: 13px;
+  }
+  .hero {
+    background: #e7d3c4; border-radius: 16px; padding: 14px; margin: 8px 0 10px;
+    border: 1.5px solid var(--line);
+  }
+  .row { display: flex; gap: 8px; }
+  .row > * { flex: 1; }
+  .moods { display: flex; gap: 8px; }
+  .mood {
+    flex: 1; aspect-ratio: 1; border: 1.5px solid var(--line); border-radius: 12px;
+    background: var(--card); cursor: pointer; font-size: 11px;
+  }
+  .mood.on { outline: 2px solid var(--hot); background: var(--hot-bg); }
+  .btn {
+    display: block; width: 100%; margin: 8px 0; padding: 11px 12px;
+    border-radius: 999px; border: 1.5px solid var(--line); background: var(--card);
+    cursor: pointer; text-align: center;
+  }
+  .btn.primary { background: var(--hot); color: #fff; border-color: var(--hot); }
+  .btn.ghost { background: transparent; }
+  .linkish {
+    background: none; border: 0; color: var(--hot); cursor: pointer;
+    text-decoration: underline; padding: 4px;
+  }
+  .top {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px;
+  }
+  .iconbtn {
+    width: 34px; height: 34px; border-radius: 50%; border: 1.5px solid var(--line);
+    background: var(--card); cursor: pointer;
+  }
+  .bnav {
+    position: sticky; bottom: 0; margin: 16px -14px -86px;
+    display: flex; background: #fffaf3; border-top: 1.5px solid var(--line);
+    padding: 8px;
+  }
+  .bnav button {
+    flex: 1; border: 0; background: transparent; cursor: pointer; padding: 8px 4px;
+    border-radius: 12px; font-size: 12px;
+  }
+  .bnav button.on { background: #f6ddd2; }
+  .sheet {
+    position: absolute; inset: 0; background: rgba(40, 32, 24, 0.45);
+    display: flex; align-items: flex-end; padding: 12px;
+  }
+  .sheet .panel, .modal {
+    background: var(--card); border: 1.5px solid var(--line); border-radius: 18px;
+    padding: 14px; width: 100%;
+  }
+  .modalwrap {
+    position: absolute; inset: 0; background: rgba(40, 32, 24, 0.45);
+    display: grid; place-items: center; padding: 18px;
+  }
+  .choice { text-align: left; border-radius: 14px; }
+  .choice small { display: block; color: var(--muted); }
+  .tags span, .filters button {
+    display: inline-block; border: 1.5px solid var(--line); border-radius: 999px;
+    padding: 4px 8px; margin: 3px 3px 0 0; font-size: 12px; background: var(--card);
+  }
+  .filters button { cursor: pointer; }
+  .filters button.on { background: #f6ddd2; }
+  .chat { display: flex; flex-direction: column; gap: 8px; }
+  .me { align-self: flex-end; background: #f0d2c4; max-width: 80%; }
+  .luna { align-self: flex-start; max-width: 86%; }
+  .flag { border: 0; background: none; color: var(--hot); cursor: pointer; font-size: 12px; }
+  textarea.field { width: 100%; min-height: 90px; resize: none; }
+  .grid9 {
+    display: grid; grid-template-columns: repeat(9, 1fr); gap: 2px;
+    border: 1.5px solid var(--line); padding: 4px; background: var(--card);
+  }
+  .grid9 i {
+    display: grid; place-items: center; aspect-ratio: 1; font-style: normal; font-size: 11px;
+    background: #f7f1e6;
+  }
+  .swatches { display: flex; gap: 6px; flex-wrap: wrap; }
+  .swatches i { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--line); display: block; }
+  .canvas {
+    height: 280px; border: 1.5px dashed var(--line); border-radius: 12px;
+    background: #fff; display: grid; place-items: center; color: var(--muted); margin: 8px 0;
+  }
+  .note { font-size: 12px; color: var(--ok); }
+  h3 { font-size: 15px; margin: 0 0 6px; }
+  .shot {
+    width: 100%; border-radius: 16px; border: 1px solid #ddd4c6; background: #111;
+    max-height: 520px; object-fit: contain; object-position: top;
+  }
+  .files { font-size: 12px; line-height: 1.5; }
+  .files code { font-size: 11px; background: #f3eee6; padding: 1px 4px; border-radius: 4px; }
+  ul.plain { margin: 6px 0 0; padding-left: 18px; font-size: 13px; }
+  .gap { background: #f7f1e4; border: 1px dashed #b7aa98; border-radius: 10px; padding: 8px 10px; font-size: 12px; color: var(--muted); }
+  kbd { border: 1px solid #ccc; border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; font-size: 11px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <h1>Lueur, baja fidelidad</h1>
+    <p class="lede">Wireframe clicable armado a partir de <code>lueur/screenshots</code>. El teléfono del centro es el prototipo. A la derecha está la captura real de esa pantalla.</p>
+    <div id="index"></div>
+    <p class="group">Qué no aparece en las capturas</p>
+    <div class="gap">Carta semanal abierta, celebración de la planta, modal de “tengo 18” tras Google, lista de frases guardadas y visor de un dibujo. El diario muestra la carta como tarjeta; el perfil muestra citas, dibujos e historial, pero no su pantalla de detalle.</div>
+  </aside>
+  <main class="stage">
+    <div class="toolbar">
+      <button id="prev" type="button">Anterior</button>
+      <button id="next" type="button">Siguiente del recorrido</button>
+      <button id="mode" type="button" aria-pressed="false">Ver captura en el teléfono</button>
+    </div>
+    <div class="phone"><div class="screen" id="screen"></div></div>
+    <p class="lede" style="margin:0">Clic en lo naranja o subrayado. <kbd>←</kbd> <kbd>→</kbd> recorren el flujo principal.</p>
+  </main>
+  <section class="ref" id="ref"></section>
+</div>
+<script>
+const SHOT = "lueur/screenshots/";
+const screens = [
+  {
+    id: "splash", group: "Entrada", title: "Splash",
+    next: "onboarding1",
+    blurb: "Primera pantalla al abrir. Logo de Luna (el gato) y el lema. No hay botones: es una espera corta antes de decidir si hay sesión.",
+    shots: [
+      { label: "Splash con nombre", light: "splash_light.png", dark: "splash_dark.png" },
+      { label: "Splash nativo, solo el gato", light: "flutter_splash_native.png", dark: "flutter_splash_native.png" }
+    ],
+    filesNote: "flutter_splash_native.png es el arranque nativo, sin la palabra Lueur.",
+    render: () => `
+      <div class="status"><span>11:22</span><span>3G</span></div>
+      <div class="center" data-go="onboarding1" style="cursor:pointer; padding-top:120px">
+        <div class="mark">Luna</div>
+        <h2>Lueur</h2>
+        <p class="muted">a little light for you</p>
+        <p class="note">Toca para continuar</p>
+      </div>`
+  },
+  {
+    id: "onboarding1", group: "Entrada", title: "Onboarding 1/3",
+    next: "onboarding2",
+    blurb: "Primera de tres tarjetas. Presenta el espacio para registrar cómo te sientes, sin presión.",
+    shots: [{ label: "Onboarding 1", light: "onboarding_1_light.png", dark: "onboarding_1_dark.png" }],
+    render: () => `
+      <div class="status"><span>12:14</span><span>3G</span></div>
+      <div class="card center"><div class="mark">Luna</div><p class="muted">ícono de respirar</p></div>
+      <h2>A gentle space, just for you</h2>
+      <p class="muted">Check in with how you're feeling — no pressure, just presence.</p>
+      <div class="row" style="margin-top:28px">
+        <button class="btn" data-go="onboarding2">→</button>
+        <button class="btn ghost" data-go="register">Skip intro</button>
+      </div>`
+  },
+  {
+    id: "onboarding2", group: "Entrada", title: "Onboarding 2/3",
+    next: "onboarding3",
+    blurb: "Presenta a Luna, la compañera con la que se puede hablar.",
+    shots: [{ label: "Onboarding 2", light: "onboarding_2_light.png", dark: "onboarding_2_dark.png" }],
+    render: () => `
+      <div class="status"><span>12:14</span><span>3G</span></div>
+      <div class="card center"><div class="mark">Luna</div><p class="muted">ícono de chat</p></div>
+      <h2>Meet Luna, your companion</h2>
+      <p class="muted">She's here to listen whenever you need to talk it out.</p>
+      <div class="row" style="margin-top:28px">
+        <button class="btn" data-go="onboarding1">←</button>
+        <button class="btn" data-go="onboarding3">→</button>
+        <button class="btn ghost" data-go="register">Skip intro</button>
+      </div>`
+  },
+  {
+    id: "onboarding3", group: "Entrada", title: "Onboarding 3/3",
+    next: "register",
+    blurb: "Cierra la intro con la idea de constancia: aparecer cada día y ver crecer algo (la planta de la racha).",
+    shots: [{ label: "Onboarding 3", light: "onboarding_3_light.png", dark: "onboarding_3_dark.png" }],
+    render: () => `
+      <div class="status"><span>12:14</span><span>3G</span></div>
+      <div class="card center"><div class="mark">Luna</div><p class="muted">ícono de hoja</p></div>
+      <h2>Small steps, real growth</h2>
+      <p class="muted">Show up for yourself each day and watch something beautiful grow.</p>
+      <div class="row" style="margin-top:28px">
+        <button class="btn" data-go="onboarding2">←</button>
+        <button class="btn primary" data-go="register">✓ Listo</button>
+      </div>`
+  },
+  {
+    id: "register", group: "Cuenta", title: "Registro",
+    next: "home",
+    blurb: "Cuenta nueva: nombre, correo, contraseña y casilla de 18 años. En las capturas el botón de Google queda cortado abajo; en login sí se ve completo.",
+    shots: [{ label: "Registro", light: "register_light.png", dark: "register_dark.png" }],
+    render: () => `
+      <div class="status"><span>12:57</span><span></span></div>
+      <div class="center"><div class="mark">Luna</div>
+        <h2 style="font-family:Georgia,serif">Start your journey</h2>
+        <p class="muted">Luna is ready to listen</p>
+      </div>
+      <div class="field">Full name</div>
+      <div class="field">Email</div>
+      <div class="field">Password</div>
+      <div class="field">Confirm password</div>
+      <p><label><input type="checkbox" /> I'm 18 or older</label></p>
+      <button class="btn primary" data-go="home">Begin growing</button>
+      <p class="center muted">o</p>
+      <button class="btn" data-go="google">Continue with Google</button>
+      <p class="center"><button class="linkish" data-go="login">Ya tengo cuenta</button></p>`
+  },
+  {
+    id: "login", group: "Cuenta", title: "Login",
+    next: "home",
+    blurb: "Volver a entrar. Correo y contraseña, Google o invitado. Arriba a la derecha hay un Log out, visible en la captura aunque la sesión aún no empezó.",
+    shots: [{ label: "Login", light: "login_light.png", dark: "login_dark.png" }],
+    render: () => `
+      <div class="top"><span></span><button class="linkish" data-go="splash">Log out</button></div>
+      <div class="center"><div class="mark">Luna</div>
+        <h2 style="font-family:Georgia,serif">Welcome back</h2>
+        <p class="muted">Luna missed you</p>
+      </div>
+      <div class="field">Email</div>
+      <div class="field">Password</div>
+      <p class="center"><button class="linkish" data-go="reset">Forgot password?</button></p>
+      <button class="btn primary" data-go="loggedin">Talk to Luna</button>
+      <p class="center muted">o</p>
+      <button class="btn" data-go="google">Continue with Google</button>
+      <p class="center">Don't have an account? <button class="linkish" data-go="register">Start growing</button></p>
+      <p class="center"><button class="linkish" data-go="home">Continue as guest</button></p>`
+  },
+  {
+    id: "google", group: "Cuenta", title: "Elegir cuenta Google",
+    next: "loggedin",
+    blurb: "Hoja del sistema de Google encima del login. Elige una cuenta para seguir en Lueur.",
+    shots: [{ label: "Selector de Google", light: "google_login_light.png", dark: "google_login_light.png" }],
+    filesNote: "Solo hay captura en claro. No hay par oscuro.",
+    render: () => `
+      <div class="modalwrap">
+        <div class="modal">
+          <div class="center"><div class="mark">Luna</div>
+            <h2>Choose an account</h2>
+            <p class="muted">to continue to Lueur</p>
+          </div>
+          <button class="btn" style="text-align:left" data-go="loggedin">Riyam Hazim<br><small class="muted">cuenta de Google</small></button>
+          <button class="btn ghost">Add another account</button>
+          <p class="muted">Google comparte nombre, correo y foto con Lueur.</p>
+          <button class="linkish" data-go="login">Cerrar</button>
+        </div>
+      </div>`
+  },
+  {
+    id: "loggedin", group: "Cuenta", title: "Entraste",
+    next: "home",
+    blurb: "Confirmación breve encima del login: ya hay sesión. Luego cae en Home.",
+    shots: [{ label: "You're in", light: "login_successfully_light.png", dark: "login_successfully_light.png" }],
+    filesNote: "Solo hay captura en claro.",
+    render: () => `
+      <div class="modalwrap">
+        <div class="modal center" data-go="home" style="cursor:pointer">
+          <div class="mark">Luna</div>
+          <h2>You're in!</h2>
+          <p class="muted">Luna's glad you're here.</p>
+          <p class="note">Toca para ir a Home</p>
+        </div>
+      </div>`
+  },
+  {
+    id: "reset", group: "Cuenta", title: "Recuperar contraseña",
+    next: "login",
+    blurb: "Pide el correo y promete un enlace para volver a entrar.",
+    shots: [{ label: "Reset", light: "reset_password_light.png", dark: "reset_password_dark.png" }],
+    render: () => `
+      <div class="top"><button class="iconbtn" data-go="login">←</button><span></span></div>
+      <div class="center"><div class="mark">Luna</div>
+        <h2 style="font-family:Georgia,serif">Reset your password</h2>
+        <p class="muted">Enter your email and Luna will send you a link to get back in.</p>
+      </div>
+      <div class="field">Email</div>
+      <button class="btn primary" data-go="login">Send reset link</button>`
+  },
+  {
+    id: "home", group: "Hoy", title: "Home",
+    next: "choice",
+    blurb: "Pantalla principal. Saludo con la racha, cuatro ánimos, un texto libre y el botón para seguir. Abajo: Home, Journal, Profile.",
+    shots: [
+      { label: "Home con botón Talk to Luna", light: "home_screen_light.png", dark: "home_dark.png" },
+      { label: "Home con meta de 7 días", light: "home_light.png", dark: "home_dark.png" }
+    ],
+    filesNote: "home_light.png es la misma pantalla con la barra “4 more days to 7”. home_screen_light.png muestra el botón Talk to Luna ya visible.",
+    render: () => `
+      <div class="status"><span>8:39</span><span>3G</span></div>
+      <div class="top">
+        <button class="iconbtn" data-go="profile">R</button>
+        <button class="iconbtn" title="tema">☾</button>
+      </div>
+      <div class="hero">
+        <strong>Good morning, Riyam!</strong>
+        <p>2-day streak — that's beautiful</p>
+        <span class="filters"><button class="on">2 days streak</button></span>
+      </div>
+      <p class="muted">How are you feeling today?</p>
+      <div class="moods">
+        <button class="mood" data-mood="happy">feliz</button>
+        <button class="mood" data-mood="sad">triste</button>
+        <button class="mood" data-mood="angry">enojo</button>
+        <button class="mood" data-mood="anxious">ansioso</button>
+      </div>
+      <p class="muted">Tell me what's going on...</p>
+      <textarea class="field" placeholder="What's on your mind today..."></textarea>
+      <button class="btn primary" data-go="choice">Talk to Luna</button>
+      ${nav("home")}`
+  },
+  {
+    id: "choice", group: "Hoy", title: "Qué hacer ahora",
+    next: "affirm-talk",
+    blurb: "Después de contar el ánimo, un diálogo ofrece cuatro caminos: hablar, respirar, dibujar o sudoku. El texto de arriba cambia con el ánimo (“rough day, huh?”).",
+    shots: [
+      { label: "Diálogo de actividades", light: "features_lght.png", dark: "features_dark.png" },
+      { label: "La misma hoja, otro recorte", light: "choose_mood_light.png", dark: "features_dark.png" }
+    ],
+    filesNote: "choose_mood_light.png y features_lght.png (el nombre tiene un typo) son el mismo diálogo. El archivo oscuro es features_dark.png.",
+    render: () => `
+      <div class="sheet">
+        <div class="panel">
+          <p class="muted">rough day, huh?</p>
+          <h2>whatever feels right right now</h2>
+          <button class="btn choice" data-go="affirm-talk">Talk to Luna<small>share what's on your mind</small></button>
+          <button class="btn choice" data-go="affirm-breathe">Breathe with Luna<small>a slow, guided breath</small></button>
+          <button class="btn choice" data-go="affirm-draw">Free Draw<small>no pressure, just color</small></button>
+          <button class="btn choice" data-go="affirm-sudoku">Sudoku<small>a small, calm puzzle</small></button>
+          <button class="linkish" data-go="home">Cerrar</button>
+        </div>
+      </div>`
+  },
+  {
+    id: "affirm-talk", group: "Luna", title: "Afirmación → hablar",
+    next: "response",
+    blurb: "Antes de la actividad hay una tarjeta de Luna (1 de varias) y, debajo, la invitación a hablar. Next card rota la frase. I'm good for now vuelve a Home.",
+    shots: [
+      { label: "Afirmación + Talk to Luna", light: "talk_luna_light.png", dark: "talk_to_luna_screen_dark.png" }
+    ],
+    render: () => affirm("Talk to Luna", "response", "1 / 3", "You deserve every good thing. Always and forever.")
+  },
+  {
+    id: "response", group: "Luna", title: "Respuesta de Luna",
+    next: "chat",
+    blurb: "Luna devuelve una nota según el ánimo y el texto. Se puede guardar (marcador), compartir, terminar o seguir el chat. Done deja el diario; Keep chatting abre la conversación.",
+    shots: [
+      { label: "Respuesta, ánimo feliz", light: "luna_responses_light.png", dark: "continue_chatting_dark.png" }
+    ],
+    filesNote: "continue_chatting_dark.png es esta misma pantalla en oscuro, con ánimo de preocupación y el botón Keep chatting visible. No es otro chat.",
+    render: () => `
+      <div class="top"><button class="iconbtn" data-go="home">←</button><strong>Luna's Response</strong><span></span></div>
+      <div class="center"><div class="mark">planta</div><strong>Luna</strong><p class="muted">Your companion · Always here for you</p></div>
+      <div class="card"><span class="muted">YOUR MOOD</span><p>feliz · i feel happy</p></div>
+      <div class="card"><span class="muted">LUNA SAYS</span><p>hey, that's awesome what's got you smiling today?</p>
+        <button class="flag" data-go="quotes">guardar cita</button>
+      </div>
+      <div class="tags"><span>Expressing</span><span>Reflecting</span><span>Growing</span></div>
+      <div class="row">
+        <button class="btn primary" data-go="journal">Done</button>
+        <button class="btn" data-go="chat">Keep chatting</button>
+      </div>
+      <button class="btn ghost">Share</button>
+      ${nav("journal")}`
+  },
+  {
+    id: "chat", group: "Luna", title: "Chat con Luna",
+    next: "chatend",
+    blurb: "Conversación seguida. Tus mensajes a la derecha, los de Luna a la izquierda. Cada respuesta de Luna tiene marcador (guardar) y bandera (reportar).",
+    shots: [
+      { label: "Chat corto", light: "luna_ai_light.png", dark: "talk_to_luna_dark.png" },
+      { label: "Chat largo, sesión guardada", light: "chat_with_ai_luna_more_light.png", dark: "chat_with_ai_luna_more_dark.png" }
+    ],
+    filesNote: "talk_to_luna_dark.png es el chat en oscuro, no la tarjeta “Feel a little lighter”. El archivo claro de esa tarjeta es talk_to_luna_light.png y está en la pantalla Invitación a hablar.",
+    render: () => `
+      <div class="top"><button class="iconbtn" data-go="response">←</button><div><strong>Luna</strong><br><span class="muted">AI Companion</span></div><span></span></div>
+      <div class="chat">
+        <div class="bubble me">happy</div>
+        <div class="bubble luna">that's awesome. what's got you smiling today?
+          <div><button class="flag" data-go="quotes">guardar</button> <button class="flag" data-go="report">reportar</button></div>
+        </div>
+        <div class="bubble me">feeling good and blessed</div>
+        <div class="bubble luna">nice! what's making you feel that blessed vibe?
+          <div><button class="flag" data-go="report">reportar</button></div>
+        </div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <div class="field">Share what's on your mind...</div>
+      </div>
+      <button class="btn primary" data-go="chatend">Cerrar la sesión (ver tarjeta de guardado)</button>`
+  },
+  {
+    id: "chatend", group: "Luna", title: "Sesión guardada",
+    next: "journal",
+    blurb: "Al terminar el chat, una tarjeta dice que la sesión quedó en el diario y ofrece volver a Home.",
+    shots: [{ label: "Fin del chat", light: "chat_with_ai_luna_more_light.png", dark: "chat_with_ai_luna_more_dark.png" }],
+    filesNote: "La tarjeta está al final de chat_with_ai_luna_more_*.png. Misma captura que el chat largo.",
+    render: () => `
+      <div class="top"><button class="iconbtn" data-go="chat">←</button><strong>Luna</strong><span></span></div>
+      <div class="bubble luna muted">you're welcome. glad that helps.</div>
+      <div class="card center">
+        <p>I'm glad you're feeling better</p>
+        <p class="muted">This session has been saved to your journal.</p>
+        <button class="btn primary" data-go="home">Back to Home</button>
+        <button class="linkish" data-go="journal">Ver el diario</button>
+      </div>`
+  },
+  {
+    id: "report", group: "Luna", title: "Reportar respuesta",
+    next: "chat",
+    blurb: "Hoja inferior para marcar una respuesta de Luna. Hay que elegir un motivo para poder enviar. El comentario es opcional.",
+    shots: [
+      { label: "Sin motivo, enviar apagado", light: "talk_to_ai_flag_light.png", dark: "talk_to_ai_flag_dark.png" },
+      { label: "Motivo elegido, enviar activo", light: "flag_luna_response.png", dark: "talk_to_ai_flag_dark.png" }
+    ],
+    filesNote: "talk_to_ai_flag_darl.png repite el nombre con un typo (darl). Es el mismo sheet en oscuro.",
+    render: () => `
+      <div class="sheet">
+        <div class="panel">
+          <h2>What's wrong with this response?</h2>
+          <p><label><input type="radio" name="r" /> Offensive or harmful</label></p>
+          <p><label><input type="radio" name="r" /> Inaccurate or unhelpful</label></p>
+          <p><label><input type="radio" name="r" /> Made me uncomfortable</label></p>
+          <p><label><input type="radio" name="r" /> Other</label></p>
+          <div class="field">Anything else you want us to know? (optional)</div>
+          <button class="btn primary" data-go="chat">Submit report</button>
+        </div>
+      </div>`
+  },
+  {
+    id: "quotes", group: "Luna", title: "Cita guardada",
+    next: "profile",
+    blurb: "El marcador guarda la frase de Luna. En las capturas no hay una pantalla propia de la lista: se entra desde Perfil, tarjeta Saved quotes.",
+    shots: [{ label: "Dónde vive en la app", light: "profile_light.png", dark: "profile_dark.png" }],
+    filesNote: "No hay screenshot de la lista de citas. La tarjeta sí está en profile_light.png.",
+    render: () => `
+      <div class="top"><button class="iconbtn" data-go="response">←</button><strong>Saved quotes</strong><span></span></div>
+      <div class="gap">Esta lista no tiene captura propia. El perfil solo muestra la entrada.</div>
+      <div class="card"><strong>Saved quotes</strong><p class="muted">Luna will remember your favorite words.</p></div>
+      <div class="card">“hey, that's awesome what's got you smiling today?”</div>
+      <button class="btn" data-go="profile">Ir al perfil</button>`
+  },
+  {
+    id: "affirm-breathe", group: "Actividades", title: "Afirmación → respirar",
+    next: "breathing",
+    blurb: "Misma estructura de tarjetas, con el botón Start breathing.",
+    shots: [{ label: "Antes de respirar", light: "breathing_screen_chosen_dark.png", dark: "breathing_screen_chosen_dark.png" }],
+    filesNote: "Solo está en oscuro: breathing_screen_chosen_dark.png. El patrón claro es el de start_drawing_light.png y talk_luna_light.png.",
+    render: () => affirm("Start breathing", "breathing", "1 / 4", "Crying is not weakness — it is the courage to feel deeply.")
+  },
+  {
+    id: "breathing", group: "Actividades", title: "Respirar con Luna",
+    next: "invite",
+    blurb: "Ejercicio guiado. El círculo crece o se contrae, dice Breathe in / out, un tiempo corto y una barra de la sesión (ejemplo 0:02 / 0:48).",
+    shots: [{ label: "Ejercicio", light: "breathing_light.png", dark: "breathing_dark.png" }],
+    render: () => `
+      <div class="top"><button class="iconbtn" data-go="affirm-breathe">←</button><strong>Breathe with Luna</strong><span></span></div>
+      <div class="center" style="padding-top:40px">
+        <div class="mark" style="width:120px;height:120px">Luna</div>
+        <h2 style="font-family:Georgia,serif">Breathe in</h2>
+        <p class="muted">2 seconds</p>
+        <p>━━━━━</p>
+      </div>
+      <p class="muted center" style="margin-top:80px">0:02 / 0:48</p>
+      <button class="btn" data-go="invite">Terminé la sesión</button>`
+  },
+  {
+    id: "affirm-draw", group: "Actividades", title: "Afirmación → dibujar",
+    next: "draw",
+    blurb: "Tarjeta de Luna y botón Start drawing.",
+    shots: [
+      { label: "Antes de dibujar, claro", light: "start_drawing_light.png", dark: "free_drawing_dark.png" }
+    ],
+    filesNote: "free_drawing_dark.png no es el lienzo: es esta pantalla previa, en oscuro, con Start drawing.",
+    render: () => affirm("Start drawing", "draw", "1 / 4", "Anxiety is lying to you. The truth is you are stronger than you imagine.")
+  },
+  {
+    id: "draw", group: "Actividades", title: "Dibujo libre",
+    next: "invite",
+    blurb: "Lienzo, colores, deshacer, descargar y limpiar. Al guardar, un aviso dice que el dibujo quedó en el perfil. Abajo puede aparecer “feel like talking to luna now?”.",
+    shots: [
+      { label: "Lienzo con dibujo y aviso de guardado", light: "freedraw_light.png", dark: "freedraw_dark.png" },
+      { label: "Lienzo vacío + invitación a Luna", light: "free_draw_light.png", dark: "freedraw_dark.png" }
+    ],
+    render: () => `
+      <div class="top">
+        <button class="iconbtn" data-go="affirm-draw">←</button>
+        <strong>free draw</strong>
+        <span>
+          <button class="linkish">undo</button>
+          <button class="linkish">bajar</button>
+          <button class="linkish">clear</button>
+        </span>
+      </div>
+      <div class="canvas">lienzo</div>
+      <div class="swatches">
+        <i style="background:#c7b6e3"></i><i style="background:#d9c6f2"></i><i style="background:#7dcec0"></i>
+        <i style="background:#f3c7b2"></i><i style="background:#e7a15a"></i><i style="background:#f3e2a4"></i>
+        <i style="background:#e7c15a"></i><i style="background:#7eb0d6"></i><i style="background:#e7a0b4"></i><i style="background:#3a2a22"></i>
+      </div>
+      <p class="note">Drawing saved to your profile</p>
+      <button class="linkish" data-go="invite">feel like talking to luna now?</button>`
+  },
+  {
+    id: "affirm-sudoku", group: "Actividades", title: "Afirmación → sudoku",
+    next: "sudoku",
+    blurb: "Tarjeta de Luna y botón Play Sudoku. Hay dos capturas claras casi iguales.",
+    shots: [
+      { label: "Antes de jugar", light: "play_sudoku_choose_light.png", dark: "sudoku_chosen_dark.png" },
+      { label: "Duplicado claro", light: "chosen_sudoku_light.png", dark: "sudoku_chosen_dark.png" }
+    ],
+    filesNote: "play_sudoku_choose_light.png y chosen_sudoku_light.png muestran la misma pantalla.",
+    render: () => affirm("Play Sudoku", "sudoku", "1 / 3", "You deserve every good thing. Always and forever.")
+  },
+  {
+    id: "sudoku", group: "Actividades", title: "Sudoku",
+    next: "invite",
+    blurb: "Tablero con dificultad, errores y cronómetro. Modo Normal o Candidate, deshacer, teclado 1–9 y candidatos automáticos.",
+    shots: [{ label: "Partida", light: "sudoku_light.png", dark: "sudoku_dark.png" }],
+    render: () => `
+      <div class="top">
+        <button class="iconbtn" data-go="affirm-sudoku">←</button>
+        <span class="muted">Easy · Mistakes 0/3 · 0:01</span>
+        <span>? ···</span>
+      </div>
+      <div class="grid9">${"<i>.</i>".repeat(81)}</div>
+      <div class="row">
+        <button class="btn primary">Normal</button>
+        <button class="btn">Candidate</button>
+        <button class="btn">↺</button>
+      </div>
+      <div class="tags">${[1,2,3,4,5,6,7,8,9].map(n=>`<span>${n}</span>`).join("")}<span>✕</span></div>
+      <p><label><input type="checkbox" /> Auto Candidate Mode</label></p>
+      <button class="btn" data-go="invite">Terminé el puzzle</button>`
+  },
+  {
+    id: "invite", group: "Actividades", title: "¿Hablar un poco más?",
+    next: "chat",
+    blurb: "Tarjeta suelta, sin la afirmación de arriba: Luna pregunta si quieres seguir hablando después de una actividad.",
+    shots: [{ label: "Feel a little lighter?", light: "talk_to_luna_light.png", dark: "talk_to_luna_light.png" }],
+    filesNote: "talk_to_luna_light.png es solo esta tarjeta. El oscuro de un chat distinto es talk_to_luna_dark.png. talk_to_luna_screen_dark.png es la afirmación completa, no esta tarjeta sola.",
+    render: () => `
+      <div class="modalwrap" style="background:#f3eee6">
+        <div class="modal center">
+          <div class="mark">Luna</div>
+          <h2>Feel a little lighter?</h2>
+          <p class="muted">I'm here if you want to talk more.</p>
+          <button class="btn primary" data-go="chat">Talk to Luna</button>
+          <button class="linkish" data-go="home">I'm good for now</button>
+        </div>
+      </div>`
+  },
+  {
+    id: "journal", group: "Diario", title: "Diario",
+    next: "timeline",
+    blurb: "Colección de días: carta semanal, racha con planta, y recuerdos recientes. Cada tarjeta de recuerdo es la última actividad de ese día. View full timeline abre todo.",
+    shots: [{ label: "Diario", light: "journal_light.png", dark: "journal_dark.png" }],
+    render: () => `
+      <h2>your journal</h2>
+      <p class="muted">a little collection of your days</p>
+      <div class="card">
+        <strong>✉ Your weekly letter</strong>
+        <div class="tags"><span>8 entries</span><span>1 day streak</span><span>ánimo</span></div>
+        <p>Dear friend,</p>
+        <button class="linkish" data-go="letter">Read more</button>
+      </div>
+      <div class="card">
+        <strong>1 day streak</strong>
+        <p class="muted">T F S S M T W · una barra el día de hoy</p>
+        <p class="muted">You've shown up for yourself every day.</p>
+      </div>
+      <div class="top"><strong>Recent memories</strong><button class="linkish" data-go="timeline">View full timeline →</button></div>
+      <button class="card" data-go="timeline" style="text-align:left;cursor:pointer">played a puzzle<br><span class="muted">Sep 8</span></button>
+      ${nav("journal")}`
+  },
+  {
+    id: "letter", group: "Diario", title: "Carta semanal",
+    next: "journal",
+    blurb: "Desde el diario se abre la carta. La captura solo muestra el preview (saludo, 8 entradas, racha, ánimo) y Read more. El cuerpo completo no está fotografiado.",
+    shots: [{ label: "Solo el preview, dentro del diario", light: "journal_light.png", dark: "journal_dark.png" }],
+    filesNote: "No existe una captura de la carta abierta.",
+    render: () => `
+      <div class="top"><button class="iconbtn" data-go="journal">←</button><strong>Weekly letter</strong><span></span></div>
+      <div class="gap">Pantalla inferida. En las fotos solo se ve la tarjeta del diario.</div>
+      <div class="card">
+        <p>Dear friend,</p>
+        <p class="muted">8 entries · 1 day streak</p>
+        <p>El texto largo de la carta no está en las capturas.</p>
+      </div>`
+  },
+  {
+    id: "timeline", group: "Diario", title: "Línea de tiempo",
+    next: "profile",
+    blurb: "Todas las entradas, no solo la última del día. Buscador, filtro por ánimo (All, Happy, Sad, Angry) y por mes. Cada día agrupa sudoku, ánimo, respiración o dibujo, con la hora.",
+    shots: [{ label: "Timeline", light: "timeline_light.png", dark: "timeline_dark.png" }],
+    render: () => `
+      <div class="top"><button class="iconbtn" data-go="journal">←</button><strong>Timeline</strong><span></span></div>
+      <div class="field">Search entries...</div>
+      <div class="filters">
+        <button class="on">All moods</button><button>Happy</button><button>Sad</button><button>Angry</button>
+      </div>
+      <div class="filters"><button class="on">All months</button><button>Sep 2026</button><button>Aug 2026</button></div>
+      <p class="center muted">September 2026</p>
+      <div class="card"><strong>Tue, Sep 8</strong>
+        <p>Sudoku · 7:16 · played a puzzle</p>
+        <p>Happy · 7:28 · content</p>
+        <p>Sad · 7:41 · now</p>
+        <p>Breathing · 7:42 · took a breather</p>
+      </div>
+      <div class="card"><strong>Mon, Sep 7</strong>
+        <p>Drawing · 10:28 · made a little drawing</p>
+      </div>`
+  },
+  {
+    id: "profile", group: "Perfil", title: "Perfil",
+    next: "home",
+    blurb: "Avatar, nombre y “Lueur member”. Abajo: citas guardadas, dibujos (se pueden quitar), historial de sudoku, apariencia (claro, oscuro, sistema), idioma (English / العربية), borrar el diario, borrar la cuenta y salir.",
+    shots: [
+      { label: "Arriba: identidad, citas, dibujo", light: "profile_light.png", dark: "profile_dark.png" },
+      { label: "Medio: ajustes de tema e idioma", light: "profile_choose_theme_and_language_light.png", dark: "profile_choose_theme_and_language_dark.png" }
+    ],
+    filesNote: "Es una sola pantalla con scroll. La captura oscura de “theme and language” baja más y muestra Delete all journal entries, Delete account y Log out. La clara se queda en Appearance y Language.",
+    render: () => `
+      <h2>My Profile</h2>
+      <div class="center"><div class="mark">L</div><strong>Lori</strong><p class="muted">Lueur member</p></div>
+      <button class="card" data-go="quotes" style="width:100%;cursor:pointer;text-align:left">
+        <strong>Saved quotes</strong><br><span class="muted">Luna will remember your favorite words.</span>
+      </button>
+      <p><strong>My Drawings</strong></p>
+      <div class="card" style="width:88px">dibujo<br><button class="flag">✕</button></div>
+      <p><strong>Sudoku History</strong></p>
+      <div class="card">Gave it a go<br><span class="muted">3 mistakes · Today</span></div>
+      <div class="card">Gave it a go<br><span class="muted">0 mistakes · 8 days ago</span></div>
+      <p class="muted">SETTINGS</p>
+      <div class="card">Appearance
+        <div class="filters"><button class="on">sol</button><button>luna</button><button>A</button></div>
+      </div>
+      <div class="card">Language
+        <div class="filters"><button class="on">English</button><button>العربي</button></div>
+      </div>
+      <p class="muted">JOURNAL DATA</p>
+      <button class="linkish">Delete all journal entries</button>
+      <p class="muted">ACCOUNT</p>
+      <button class="linkish">Delete account</button>
+      <button class="btn" data-go="login">Log out</button>
+      ${nav("profile")}`
+  }
+];
+
+function nav(on) {
+  const item = (id, label) => `<button class="${on===id?"on":""}" data-go="${id}">${label}</button>`;
+  return `<div class="bnav">${item("home","Home")}${item("journal","Journal")}${item("profile","Profile")}</div>`;
+}
+function affirm(action, dest, count, quote) {
+  return `
+    <div class="center">
+      <h2>A word from Luna</h2>
+      <p class="muted">A personalized card just for you</p>
+    </div>
+    <div class="card center">
+      <p>planta</p>
+      <p>“${quote}”</p>
+      <p class="muted">— Luna</p>
+    </div>
+    <p class="center muted">${count}</p>
+    <button class="btn">Next card</button>
+    <div class="card center">
+      <div class="mark">Luna</div>
+      <h2>Feel a little lighter?</h2>
+      <p class="muted">I'm here if you want to talk more.</p>
+      <button class="btn primary" data-go="${dest}">${action}</button>
+      <button class="linkish" data-go="home">I'm good for now</button>
+    </div>`;
+}
+
+const order = ["splash","onboarding1","onboarding2","onboarding3","register","login","google","loggedin","reset","home","choice","affirm-talk","response","chat","chatend","report","journal","timeline","profile","affirm-breathe","breathing","affirm-draw","draw","affirm-sudoku","sudoku","invite","letter","quotes"];
+let current = "splash";
+let shotIndex = 0;
+let theme = "light";
+let shotMode = false;
+
+const indexEl = document.getElementById("index");
+const screenEl = document.getElementById("screen");
+const refEl = document.getElementById("ref");
+
+function byId(id) { return screens.find(s => s.id === id); }
+
+function buildIndex() {
+  let html = "";
+  let group = "";
+  for (const id of order) {
+    const s = byId(id);
+    if (s.group !== group) {
+      group = s.group;
+      html += `<div class="group">${group}</div>`;
+    }
+    html += `<button class="navbtn" data-go="${s.id}"><strong>${s.title}</strong><small>${s.shots[0].light}</small></button>`;
+  }
+  indexEl.innerHTML = html;
+}
+
+function render() {
+  const s = byId(current);
+  shotIndex = 0;
+  document.querySelectorAll(".navbtn").forEach(b => b.classList.toggle("active", b.dataset.go === current));
+  paint();
+}
+
+function paint() {
+  const s = byId(current);
+  if (shotMode) {
+    const shot = s.shots[Math.min(shotIndex, s.shots.length - 1)];
+    const file = shot[theme] || shot.light;
+    screenEl.classList.add("shotmode");
+    screenEl.innerHTML = `<img alt="${s.title}" src="${SHOT}${file}" />`;
+  } else {
+    screenEl.classList.remove("shotmode");
+    screenEl.innerHTML = s.render();
+  }
+  const shots = s.shots.map((shot, i) => {
+    const file = shot[theme] || shot.light;
+    return `<button class="chip" data-shot="${i}" ${i===shotIndex?"style='background:#1c1915;color:#fff'":""}>${shot.label}</button>
+      <img class="shot" alt="${shot.label}" src="${SHOT}${file}" />
+      <p class="files">Claro: <code>${shot.light}</code><br>Oscuro: <code>${shot.dark}</code></p>`;
+  }).join("");
+  refEl.innerHTML = `
+    <p class="group">${s.group}</p>
+    <h3>${s.title}</h3>
+    <p>${s.blurb}</p>
+    <p class="muted">Siguiente del recorrido: <strong>${byId(s.next).title}</strong></p>
+    <div class="toolbar" style="justify-content:flex-start;margin:10px 0">
+      <button type="button" id="theme" aria-pressed="${theme==="dark"}">${theme==="dark"?"Captura oscura":"Captura clara"}</button>
+    </div>
+    ${s.filesNote ? `<p class="gap">${s.filesNote}</p>` : ""}
+    ${shots}`;
+  refEl.querySelectorAll("[data-shot]").forEach(b => b.addEventListener("click", () => {
+    shotIndex = Number(b.dataset.shot);
+    paint();
+  }));
+  const themeBtn = document.getElementById("theme");
+  themeBtn.addEventListener("click", () => {
+    theme = theme === "light" ? "dark" : "light";
+    paint();
+  });
+}
+
+function go(id) {
+  if (!byId(id)) return;
+  current = id;
+  render();
+  screenEl.scrollTop = 0;
+  refEl.scrollTop = 0;
+}
+
+document.body.addEventListener("click", (e) => {
+  const mood = e.target.closest("[data-mood]");
+  if (mood && current === "home") {
+    document.querySelectorAll(".mood").forEach(m => m.classList.remove("on"));
+    mood.classList.add("on");
+    return;
+  }
+  const t = e.target.closest("[data-go]");
+  if (!t || t.closest("#ref")) return;
+  go(t.dataset.go);
+});
+
+document.getElementById("prev").addEventListener("click", () => {
+  const i = order.indexOf(current);
+  go(order[(i - 1 + order.length) % order.length]);
+});
+document.getElementById("next").addEventListener("click", () => go(byId(current).next));
+document.getElementById("mode").addEventListener("click", (e) => {
+  shotMode = !shotMode;
+  e.currentTarget.setAttribute("aria-pressed", String(shotMode));
+  e.currentTarget.textContent = shotMode ? "Ver wireframe" : "Ver captura en el teléfono";
+  paint();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.target.matches("textarea, input")) return;
+  if (e.key === "ArrowRight") go(byId(current).next);
+  if (e.key === "ArrowLeft") {
+    const i = order.indexOf(current);
+    go(order[(i - 1 + order.length) % order.length]);
+  }
+});
+
+buildIndex();
+render();
+</script>
+</body>
+</html>
